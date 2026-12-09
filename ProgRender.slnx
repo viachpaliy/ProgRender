@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/ProgRender.Demo/ProgRender.Demo.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/ProgRender.Avalonia3D/ProgRender.Avalonia3D.csproj" />
+  </Folder>
+</Solution>

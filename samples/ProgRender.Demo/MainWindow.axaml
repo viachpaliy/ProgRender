@@ -1,0 +1,135 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p3d="https://github.com/progrender/avalonia3d"
+        x:Class="ProgRender.Demo.MainWindow"
+        Title="ProgRender — програмний 3D-рендеринг для Avalonia"
+        Width="1200" Height="760">
+
+  <Grid ColumnDefinitions="*,280">
+
+    <!-- Viewport3D: звичайний контрол, який можна розміщувати в розмітці як завгодно -->
+    <p3d:Viewport3D x:Name="Viewport"
+                    Grid.Column="0"
+                    p3d:OrbitCameraController.IsEnabled="True">
+      <p3d:Viewport3D.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#1E2A3A" />
+          <GradientStop Offset="1" Color="#0B0F16" />
+        </LinearGradientBrush>
+      </p3d:Viewport3D.Background>
+
+      <p3d:Viewport3D.Camera>
+        <p3d:PerspectiveCamera x:Name="PerspCamera"
+                               Position="7,5,9"
+                               LookDirection="-7,-5,-9"
+                               UpDirection="0,1,0"
+                               FieldOfView="50"
+                               NearPlaneDistance="0.125" />
+      </p3d:Viewport3D.Camera>
+
+      <!-- Світло -->
+      <p3d:ModelVisual3D>
+        <p3d:ModelVisual3D.Content>
+          <p3d:Model3DGroup>
+            <p3d:AmbientLight x:Name="Ambient" Color="#383838" />
+            <p3d:DirectionalLight x:Name="Sun" Color="#E0E0E0" Direction="-1,-2,-1.5" />
+            <p3d:PointLight x:Name="Lamp" Color="#FF9040" Position="0,2.2,3"
+                            ConstantAttenuation="0.3" LinearAttenuation="0.15" />
+            <p3d:SpotLight x:Name="Spot" Color="#60A0FF" Position="-4,5,0" Direction="1,-1.6,0"
+                           OuterConeAngle="45" InnerConeAngle="25" />
+          </p3d:Model3DGroup>
+        </p3d:ModelVisual3D.Content>
+      </p3d:ModelVisual3D>
+
+      <!-- Один трикутник, повністю описаний у XAML (TriangleIndices="0,2,1") -->
+      <p3d:ModelVisual3D>
+        <p3d:ModelVisual3D.Transform>
+          <p3d:TranslateTransform3D OffsetX="-3.5" OffsetY="0" OffsetZ="-2.5" />
+        </p3d:ModelVisual3D.Transform>
+        <p3d:ModelVisual3D.Content>
+          <p3d:GeometryModel3D>
+            <p3d:GeometryModel3D.Geometry>
+              <p3d:MeshGeometry3D Positions="0,0,0 0,2,0 2,0,0"
+                                  TriangleIndices="0,2,1"
+                                  Normals="0,0,1 0,0,1 0,0,1" />
+            </p3d:GeometryModel3D.Geometry>
+            <p3d:GeometryModel3D.Material>
+              <p3d:DiffuseMaterial Brush="#30C060" />
+            </p3d:GeometryModel3D.Material>
+            <p3d:GeometryModel3D.BackMaterial>
+              <p3d:DiffuseMaterial Brush="#C03060" />
+            </p3d:GeometryModel3D.BackMaterial>
+          </p3d:GeometryModel3D>
+        </p3d:ModelVisual3D.Content>
+      </p3d:ModelVisual3D>
+
+      <!-- Піраміда з блискучим матеріалом (MaterialGroup = Diffuse + Specular), обертається -->
+      <p3d:ModelVisual3D>
+        <p3d:ModelVisual3D.Transform>
+          <p3d:Transform3DGroup>
+            <p3d:RotateTransform3D>
+              <p3d:AxisAngleRotation3D x:Name="PyramidRotation" Axis="0,1,0" Angle="0" />
+            </p3d:RotateTransform3D>
+            <p3d:TranslateTransform3D OffsetX="3.2" OffsetZ="-2" />
+          </p3d:Transform3DGroup>
+        </p3d:ModelVisual3D.Transform>
+        <p3d:ModelVisual3D.Content>
+          <p3d:GeometryModel3D>
+            <p3d:GeometryModel3D.Geometry>
+              <p3d:MeshGeometry3D Positions="-1,0,1  1,0,1  1,0,-1  -1,0,-1  0,2,0"
+                                  TriangleIndices="0,1,4, 1,2,4, 2,3,4, 3,0,4, 0,3,2, 2,1,0" />
+            </p3d:GeometryModel3D.Geometry>
+            <p3d:GeometryModel3D.Material>
+              <p3d:MaterialGroup>
+                <p3d:DiffuseMaterial Brush="#D4A017" />
+                <p3d:SpecularMaterial Brush="White" SpecularPower="60" />
+              </p3d:MaterialGroup>
+            </p3d:GeometryModel3D.Material>
+          </p3d:GeometryModel3D>
+        </p3d:ModelVisual3D.Content>
+      </p3d:ModelVisual3D>
+
+      <!-- Решту сцени (куб із текстурою, сфера, тор, підлога, напівпрозорий куб) створює код -->
+      <p3d:ModelVisual3D x:Name="CodeScene" />
+    </p3d:Viewport3D>
+
+    <!-- Панель керування -->
+    <Border Grid.Column="1" Background="#161B22" Padding="14">
+      <ScrollViewer>
+        <StackPanel Spacing="10">
+          <TextBlock Text="ProgRender.Avalonia3D" FontSize="18" FontWeight="SemiBold" />
+          <TextBlock TextWrapping="Wrap" Opacity="0.7" FontSize="12"
+                     Text="ЛКМ — обертання, ПКМ — зсув, коліщатко — наближення." />
+
+          <TextBlock Text="Камера" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <RadioButton x:Name="PerspectiveRadio" Content="PerspectiveCamera" IsChecked="True" GroupName="cam" />
+          <RadioButton x:Name="OrthoRadio" Content="OrthographicCamera" GroupName="cam" />
+          <TextBlock Text="FieldOfView / Width" FontSize="12" />
+          <Slider x:Name="FovSlider" Minimum="15" Maximum="120" Value="50" />
+
+          <TextBlock Text="Світло" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <CheckBox x:Name="AmbientCheck" Content="AmbientLight" IsChecked="True" />
+          <CheckBox x:Name="SunCheck" Content="DirectionalLight" IsChecked="True" />
+          <CheckBox x:Name="LampCheck" Content="PointLight" IsChecked="True" />
+          <CheckBox x:Name="SpotCheck" Content="SpotLight" IsChecked="True" />
+
+          <TextBlock Text="Рендеринг" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <CheckBox x:Name="AnimateCheck" Content="Анімація" IsChecked="True" />
+          <CheckBox x:Name="ParallelCheck" Content="Багатопотоковість" IsChecked="True" />
+          <TextBlock Text="Згладжування (суперсемплінг)" FontSize="12" />
+          <ComboBox x:Name="SsaaCombo" SelectedIndex="0" HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="1x (вимкнено)" />
+            <ComboBoxItem Content="2x" />
+            <ComboBoxItem Content="3x" />
+            <ComboBoxItem Content="4x" />
+          </ComboBox>
+          <Button x:Name="SaveButton" Content="Зберегти PNG (1920x1080)" HorizontalAlignment="Stretch" />
+
+          <TextBlock Text="Статистика" FontWeight="SemiBold" Margin="0,8,0,0" />
+          <TextBlock x:Name="StatsText" TextWrapping="Wrap" FontSize="12" FontFamily="Consolas,monospace" />
+          <TextBlock x:Name="HitText" TextWrapping="Wrap" FontSize="12" Foreground="#7FD1FF" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</Window>
