@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:p3d="https://github.com/progrender/avalonia3d"
+        xmlns:p3d="https://github.com/viachpaliy/ProgRender"
         x:Class="ProgRender.Demo.MainWindow"
         Title="ProgRender — програмний 3D-рендеринг для Avalonia"
         Width="1200" Height="760">

@@ -46,7 +46,7 @@ dotnet run --project samples/ProgRender.Demo -c Release -f net8.0
 ### Використання в XAML
 
 ```xml
-<Window xmlns:p3d="https://github.com/progrender/avalonia3d" ...>
+<Window xmlns:p3d="https://github.com/viachpaliy/ProgRender" ...>
   <p3d:Viewport3D Background="Black" p3d:OrbitCameraController.IsEnabled="True">
     <p3d:Viewport3D.Camera>
       <p3d:PerspectiveCamera Position="0,0,4" LookDirection="0,0,-1" UpDirection="0,1,0" FieldOfView="60" />
@@ -147,6 +147,10 @@ NearPlaneDistance (типово 0.125), FarPlaneDistance (типово +∞).
   (генерується поле). Але DataContext в 3D-об'єкти не успадковується: для прив'язок
   використовуйте `ElementName`/`x:Reference` або код.
 
+### Ліцензія
+
+Поширюється за ліцензією MIT. Повний текст — у файлі `LICENSE` у корені репозиторію.
+
 ---
 
 ## English
@@ -191,7 +195,7 @@ The demo also has a self-check mode: `ProgRender.Demo --snapshot out.png` render
 ### Usage in XAML
 
 ```xml
-<Window xmlns:p3d="https://github.com/progrender/avalonia3d" ...>
+<Window xmlns:p3d="https://github.com/viachpaliy/ProgRender" ...>
   <p3d:Viewport3D Background="Black" p3d:OrbitCameraController.IsEnabled="True">
     <p3d:Viewport3D.Camera>
       <p3d:PerspectiveCamera Position="0,0,4" LookDirection="0,0,-1" UpDirection="0,1,0" FieldOfView="60" />
@@ -291,3 +295,7 @@ into a pixel buffer).
 - 3D objects derive from `StyledElement`, so `x:Name` works as it does for ordinary controls
   (a field is generated). DataContext is not inherited by 3D objects, though: for bindings
   use `ElementName`/`x:Reference` or code.
+
+### License
+
+Distributed under the MIT License. See the `LICENSE` file in the repository root for the full text.

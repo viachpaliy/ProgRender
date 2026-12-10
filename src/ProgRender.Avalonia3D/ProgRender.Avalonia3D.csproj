@@ -14,10 +14,25 @@
     <Version>1.0.0</Version>
     <Description>Software (CPU) 3D mesh rendering controls for Avalonia: Viewport3D, ModelVisual3D, GeometryModel3D, MeshGeometry3D, materials, lights and cameras.</Description>
     <PackageTags>avalonia;3d;software-rendering;mesh;viewport3d</PackageTags>
+    <Authors>viachpaliy</Authors>
+    <Copyright>© 2026 viachpaliy</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/viachpaliy/ProgRender</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/viachpaliy/ProgRender.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <!-- Debug symbols (.snupkg) -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.23" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>
