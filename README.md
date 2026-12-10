@@ -1,5 +1,9 @@
 # ProgRender.Avalonia3D
 
+[![NuGet](https://img.shields.io/nuget/v/ProgRender.Avalonia3D.svg)](https://www.nuget.org/packages/ProgRender.Avalonia3D)
+[![Downloads](https://img.shields.io/nuget/dt/ProgRender.Avalonia3D.svg)](https://www.nuget.org/packages/ProgRender.Avalonia3D)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **[Українська](#українська) | [English](#english)**
 
 ---
