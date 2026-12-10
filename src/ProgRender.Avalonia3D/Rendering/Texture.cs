@@ -8,9 +8,23 @@ using Avalonia.Platform;
 
 namespace ProgRender.Avalonia3D.Rendering
 {
-    /// <summary>Текстура в пам'яті: пікселі RGBA (неперемножена альфа), вибірка з повторенням (wrap).</summary>
+    /// <summary>
+    /// Represents an in-memory texture with straight (non-premultiplied) RGBA pixels that is
+    /// sampled with wrapping.
+    /// </summary>
     public sealed class Texture
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Texture"/> class.
+        /// </summary>
+        /// <param name="width">The width, in pixels.</param>
+        /// <param name="height">The height, in pixels.</param>
+        /// <param name="rgba">The pixels, row by row, in the format described by <see cref="Pixels"/>.</param>
+        /// <param name="hasTransparency">
+        /// <see langword="true"/> if any pixel is not fully opaque; otherwise, <see langword="false"/>.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> is not positive.</exception>
+        /// <exception cref="ArgumentException"><paramref name="rgba"/> contains fewer than <paramref name="width"/> × <paramref name="height"/> pixels.</exception>
         public Texture(int width, int height, uint[] rgba, bool hasTransparency)
         {
             if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width));
@@ -21,15 +35,29 @@ namespace ProgRender.Avalonia3D.Rendering
             HasTransparency = hasTransparency;
         }
 
+        /// <summary>Gets the width of the texture, in pixels.</summary>
         public int Width { get; }
+
+        /// <summary>Gets the height of the texture, in pixels.</summary>
         public int Height { get; }
 
-        /// <summary>Пікселі у форматі 0xAABBGGRR (R — молодший байт), неперемножена альфа.</summary>
+        /// <summary>Gets the pixels of the texture.</summary>
+        /// <value>
+        /// The pixels, row by row, in the format 0xAABBGGRR (red is the least significant byte)
+        /// with straight alpha.
+        /// </value>
         public uint[] Pixels { get; }
 
+        /// <summary>Gets a value indicating whether any pixel of the texture is not fully opaque.</summary>
         public bool HasTransparency { get; }
 
-        /// <summary>Білінійна вибірка. Повертає компоненти у діапазоні [0,1].</summary>
+        /// <summary>Samples the texture with bilinear filtering and wrapping.</summary>
+        /// <param name="u">The horizontal texture coordinate; 0 is the left edge and 1 the right edge.</param>
+        /// <param name="v">The vertical texture coordinate; 0 is the top edge and 1 the bottom edge.</param>
+        /// <param name="r">When this method returns, contains the red component in the range [0, 1].</param>
+        /// <param name="g">When this method returns, contains the green component in the range [0, 1].</param>
+        /// <param name="b">When this method returns, contains the blue component in the range [0, 1].</param>
+        /// <param name="a">When this method returns, contains the alpha component in the range [0, 1].</param>
         public void Sample(double u, double v, out double r, out double g, out double b, out double a)
         {
             double x = u * Width - 0.5;
@@ -60,10 +88,16 @@ namespace ProgRender.Avalonia3D.Rendering
         }
 
         /// <summary>
-        /// Створює текстуру з довільного пензля Avalonia, відрендеривши його у растр.
-        /// Для ImageBrush розмір дорівнює розміру зображення (не більше maxSize).
-        /// Має викликатися в UI-потоці.
+        /// Creates a texture from any Avalonia brush by rendering the brush into a bitmap.
         /// </summary>
+        /// <param name="brush">The brush to render.</param>
+        /// <param name="defaultSize">The width and height, in pixels, used for brushes without a natural size.</param>
+        /// <param name="maxSize">The maximum width or height, in pixels; larger images are scaled down.</param>
+        /// <returns>The texture, or <see langword="null"/> if the image of the brush is empty.</returns>
+        /// <remarks>
+        /// For an <see cref="ImageBrush"/> with a <see cref="Bitmap"/> source, the texture has the size of
+        /// the image (limited by <paramref name="maxSize"/>). Call this method on the UI thread.
+        /// </remarks>
         public static Texture? FromBrush(IBrush brush, int defaultSize = 256, int maxSize = 1024)
         {
             int w = defaultSize, h = defaultSize;
@@ -84,7 +118,9 @@ namespace ProgRender.Avalonia3D.Rendering
             return FromBitmap(rtb);
         }
 
-        /// <summary>Створює текстуру з растрового зображення Avalonia.</summary>
+        /// <summary>Creates a texture from an Avalonia bitmap.</summary>
+        /// <param name="bitmap">The bitmap to copy; both BGRA and RGBA, premultiplied or straight, formats are supported.</param>
+        /// <returns>The texture with a copy of the bitmap pixels.</returns>
         public static Texture FromBitmap(Bitmap bitmap)
         {
             int w = bitmap.PixelSize.Width, h = bitmap.PixelSize.Height;

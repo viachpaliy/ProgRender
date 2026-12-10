@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- netstandard2.0: .NET Framework 4.6.2+, Mono; net8.0: сучасний .NET (Windows, Linux, macOS) -->
+    <!-- netstandard2.0: .NET Framework 4.6.2+, Mono; net8.0: modern .NET (Windows, Linux, macOS) -->
     <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
@@ -9,7 +9,6 @@
     <RootNamespace>ProgRender.Avalonia3D</RootNamespace>
     <AssemblyName>ProgRender.Avalonia3D</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
 
     <PackageId>ProgRender.Avalonia3D</PackageId>
     <Version>1.0.0</Version>

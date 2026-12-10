@@ -4,7 +4,10 @@ using Avalonia;
 
 namespace ProgRender.Avalonia3D.Media3D
 {
-    /// <summary>Генератор мешів стандартних примітивів (з нормалями та текстурними координатами).</summary>
+    /// <summary>
+    /// Provides methods that create meshes of standard primitives with normals and texture coordinates.
+    /// </summary>
+    /// <remarks>All created triangles use counter-clockwise winding when viewed from outside.</remarks>
     public static class MeshFactory
     {
         private sealed class Builder
@@ -31,14 +34,19 @@ namespace ProgRender.Avalonia3D.Media3D
             };
         }
 
-        /// <summary>Паралелепіпед із центром у center та розмірами sx, sy, sz.</summary>
+        /// <summary>Creates a box with flat-shaded faces.</summary>
+        /// <param name="center">The center of the box.</param>
+        /// <param name="sx">The size along the x-axis.</param>
+        /// <param name="sy">The size along the y-axis.</param>
+        /// <param name="sz">The size along the z-axis.</param>
+        /// <returns>A mesh of 24 vertices and 12 triangles; each face is textured with the whole brush.</returns>
         public static MeshGeometry3D CreateBox(Point3D center, double sx, double sy, double sz)
         {
             var b = new Builder();
             double hx = sx / 2, hy = sy / 2, hz = sz / 2;
             void Face(Vector3D n, Vector3D u, Vector3D v)
             {
-                // Вершини грані: center + n*h ± u ± v; обхід проти годинникової стрілки, якщо дивитися ззовні.
+                // Face vertices: center + n*h ± u ± v; counter-clockwise when viewed from outside.
                 var c = center + new Vector3D(n.X * hx, n.Y * hy, n.Z * hz);
                 var du = new Vector3D(u.X * hx, u.Y * hy, u.Z * hz);
                 var dv = new Vector3D(v.X * hx, v.Y * hy, v.Z * hz);
@@ -48,25 +56,33 @@ namespace ProgRender.Avalonia3D.Media3D
                 int i3 = b.Add(c - du + dv, n, new Point(0, 0));
                 b.Tri(i0, i1, i2); b.Tri(i2, i3, i0);
             }
-            Face(new Vector3D(0, 0, 1), new Vector3D(1, 0, 0), new Vector3D(0, 1, 0));    // перед
-            Face(new Vector3D(0, 0, -1), new Vector3D(-1, 0, 0), new Vector3D(0, 1, 0));  // зад
-            Face(new Vector3D(1, 0, 0), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0));   // право
-            Face(new Vector3D(-1, 0, 0), new Vector3D(0, 0, 1), new Vector3D(0, 1, 0));   // ліво
-            Face(new Vector3D(0, 1, 0), new Vector3D(1, 0, 0), new Vector3D(0, 0, -1));   // верх
-            Face(new Vector3D(0, -1, 0), new Vector3D(1, 0, 0), new Vector3D(0, 0, 1));   // низ
+            Face(new Vector3D(0, 0, 1), new Vector3D(1, 0, 0), new Vector3D(0, 1, 0));    // front
+            Face(new Vector3D(0, 0, -1), new Vector3D(-1, 0, 0), new Vector3D(0, 1, 0));  // back
+            Face(new Vector3D(1, 0, 0), new Vector3D(0, 0, -1), new Vector3D(0, 1, 0));   // right
+            Face(new Vector3D(-1, 0, 0), new Vector3D(0, 0, 1), new Vector3D(0, 1, 0));   // left
+            Face(new Vector3D(0, 1, 0), new Vector3D(1, 0, 0), new Vector3D(0, 0, -1));   // top
+            Face(new Vector3D(0, -1, 0), new Vector3D(1, 0, 0), new Vector3D(0, 0, 1));   // bottom
             return b.Build();
         }
 
+        /// <summary>Creates a cube centered at the origin.</summary>
+        /// <param name="size">The edge length.</param>
+        /// <returns>The cube mesh.</returns>
         public static MeshGeometry3D CreateCube(double size = 1) => CreateBox(new Point3D(0, 0, 0), size, size, size);
 
-        /// <summary>Сфера (UV-сфера).</summary>
+        /// <summary>Creates a UV sphere.</summary>
+        /// <param name="center">The center of the sphere.</param>
+        /// <param name="radius">The radius.</param>
+        /// <param name="slices">The number of segments around the y-axis (at least 3).</param>
+        /// <param name="stacks">The number of segments from pole to pole (at least 2).</param>
+        /// <returns>The sphere mesh; u runs around the y-axis and v from the top pole to the bottom pole.</returns>
         public static MeshGeometry3D CreateSphere(Point3D center, double radius, int slices = 32, int stacks = 16)
         {
             slices = Math.Max(3, slices); stacks = Math.Max(2, stacks);
             var b = new Builder();
             for (int i = 0; i <= stacks; i++)
             {
-                double phi = Math.PI * i / stacks;          // 0 (верх) .. PI (низ)
+                double phi = Math.PI * i / stacks;          // 0 (top) .. PI (bottom)
                 double y = Math.Cos(phi), r = Math.Sin(phi);
                 for (int j = 0; j <= slices; j++)
                 {
@@ -86,7 +102,14 @@ namespace ProgRender.Avalonia3D.Media3D
             return b.Build();
         }
 
-        /// <summary>Циліндр (або зрізаний конус) вздовж осі Y з основою в center.</summary>
+        /// <summary>Creates a cylinder or a truncated cone along the y-axis.</summary>
+        /// <param name="center">The center of the bottom base.</param>
+        /// <param name="bottomRadius">The radius of the bottom base.</param>
+        /// <param name="topRadius">The radius of the top base.</param>
+        /// <param name="height">The height along the y-axis.</param>
+        /// <param name="slices">The number of segments around the axis (at least 3).</param>
+        /// <param name="caps"><see langword="true"/> to close the bases; otherwise, <see langword="false"/>.</param>
+        /// <returns>The cylinder mesh.</returns>
         public static MeshGeometry3D CreateCylinder(Point3D center, double bottomRadius, double topRadius, double height,
             int slices = 32, bool caps = true)
         {
@@ -131,11 +154,22 @@ namespace ProgRender.Avalonia3D.Media3D
             return b.Build();
         }
 
-        /// <summary>Конус вздовж осі Y.</summary>
+        /// <summary>Creates a cone along the y-axis.</summary>
+        /// <param name="center">The center of the base.</param>
+        /// <param name="radius">The radius of the base.</param>
+        /// <param name="height">The height along the y-axis.</param>
+        /// <param name="slices">The number of segments around the axis (at least 3).</param>
+        /// <returns>The cone mesh.</returns>
         public static MeshGeometry3D CreateCone(Point3D center, double radius, double height, int slices = 32) =>
             CreateCylinder(center, radius, 0, height, slices);
 
-        /// <summary>Тор у площині XZ.</summary>
+        /// <summary>Creates a torus in the xz-plane.</summary>
+        /// <param name="center">The center of the torus.</param>
+        /// <param name="majorRadius">The distance from the center to the center of the tube.</param>
+        /// <param name="minorRadius">The radius of the tube.</param>
+        /// <param name="majorSegments">The number of segments around the center.</param>
+        /// <param name="minorSegments">The number of segments around the tube.</param>
+        /// <returns>The torus mesh.</returns>
         public static MeshGeometry3D CreateTorus(Point3D center, double majorRadius, double minorRadius, int majorSegments = 48, int minorSegments = 24)
         {
             var b = new Builder();
@@ -161,7 +195,13 @@ namespace ProgRender.Avalonia3D.Media3D
             return b.Build();
         }
 
-        /// <summary>Прямокутна площина в площині XZ (нормаль +Y), розбита на сітку.</summary>
+        /// <summary>Creates a rectangular plane in the xz-plane facing +Y, divided into a grid.</summary>
+        /// <param name="center">The center of the plane.</param>
+        /// <param name="width">The size along the x-axis.</param>
+        /// <param name="depth">The size along the z-axis.</param>
+        /// <param name="divX">The number of grid cells along the x-axis (at least 1).</param>
+        /// <param name="divZ">The number of grid cells along the z-axis (at least 1).</param>
+        /// <returns>The plane mesh; the texture covers the whole plane once.</returns>
         public static MeshGeometry3D CreatePlane(Point3D center, double width, double depth, int divX = 1, int divZ = 1)
         {
             divX = Math.Max(1, divX); divZ = Math.Max(1, divZ);
@@ -183,7 +223,15 @@ namespace ProgRender.Avalonia3D.Media3D
             return b.Build();
         }
 
-        /// <summary>Поверхня y = f(x, z) на прямокутній ділянці.</summary>
+        /// <summary>Creates the surface y = f(x, z) over a rectangular region.</summary>
+        /// <param name="f">The function that returns the height y for the coordinates x and z.</param>
+        /// <param name="xMin">The minimum x-coordinate.</param>
+        /// <param name="xMax">The maximum x-coordinate.</param>
+        /// <param name="zMin">The minimum z-coordinate.</param>
+        /// <param name="zMax">The maximum z-coordinate.</param>
+        /// <param name="divX">The number of grid cells along the x-axis (at least 1).</param>
+        /// <param name="divZ">The number of grid cells along the z-axis (at least 1).</param>
+        /// <returns>The surface mesh with smooth normals.</returns>
         public static MeshGeometry3D CreateSurface(Func<double, double, double> f,
             double xMin, double xMax, double zMin, double zMax, int divX = 64, int divZ = 64)
         {

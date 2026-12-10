@@ -3,32 +3,50 @@ using Avalonia;
 
 namespace ProgRender.Avalonia3D.Media3D
 {
-    /// <summary>Джерело сповіщень про зміну сцени (об'єкти та колекції 3D-сцени).</summary>
+    /// <summary>
+    /// Defines a source of change notifications for 3D scene objects and collections.
+    /// </summary>
     public interface ISceneChangeSource
     {
-        /// <summary>Виникає, коли змінився об'єкт або будь-який вкладений у нього об'єкт.</summary>
+        /// <summary>
+        /// Occurs when the object, or any object nested in it, changes.
+        /// </summary>
         event EventHandler? Changed;
     }
 
     /// <summary>
-    /// Базовий клас усіх об'єктів 3D-сцени (геометрії, матеріали, світло, камери, перетворення).
-    /// Будь-яка зміна властивості, а також зміна вкладених об'єктів і колекцій,
-    /// піднімається вгору подією <see cref="Changed"/>, що змушує Viewport3D перемалюватися.
+    /// Serves as the base class for all 3D scene objects: geometries, materials, lights,
+    /// cameras, transforms and visuals.
     /// </summary>
+    /// <remarks>
+    /// A change to any property, nested object or nested collection is propagated upwards
+    /// through the <see cref="Changed"/> event, which causes the owning
+    /// <see cref="Controls.Viewport3D"/> to redraw.
+    /// </remarks>
     public abstract class Media3DObject : StyledElement, ISceneChangeSource
     {
         private readonly EventHandler _childChanged;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Media3DObject"/> class.
+        /// </summary>
         protected Media3DObject()
         {
             _childChanged = (_, _) => OnChanged();
         }
 
+        /// <inheritdoc/>
         public event EventHandler? Changed;
 
-        /// <summary>Лічильник змін; зручний для кешування похідних даних.</summary>
+        /// <summary>
+        /// Gets the change counter of the object.
+        /// </summary>
+        /// <value>
+        /// A number that is incremented on every change; useful for caching derived data.
+        /// </value>
         public int Version { get; private set; }
 
+        /// <inheritdoc/>
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
             base.OnPropertyChanged(change);
@@ -41,7 +59,9 @@ namespace ProgRender.Avalonia3D.Media3D
             OnChanged();
         }
 
-        /// <summary>Сигналізує про зміну об'єкта.</summary>
+        /// <summary>
+        /// Increments <see cref="Version"/> and raises the <see cref="Changed"/> event.
+        /// </summary>
         protected internal void OnChanged()
         {
             Version++;

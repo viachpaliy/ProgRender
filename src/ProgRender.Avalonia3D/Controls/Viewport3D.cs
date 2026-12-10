@@ -13,25 +13,61 @@ using ProgRender.Avalonia3D.Rendering;
 namespace ProgRender.Avalonia3D.Controls
 {
     /// <summary>
-    /// Контейнер верхнього рівня для тривимірної сцени. Звичайний контрол Avalonia, який можна
-    /// розміщувати у будь-якій розмітці. Для відображення сцени потрібні камера (<see cref="Camera"/>)
-    /// та об'єкти (<see cref="Children"/>). Сцена рендериться програмно (на CPU).
+    /// Represents the top-level container of a 3D scene.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <see cref="Viewport3D"/> is an ordinary Avalonia control that can be placed in any layout.
+    /// To display a scene, set <see cref="Camera"/> and add one or more <see cref="ModelVisual3D"/>
+    /// objects to <see cref="Children"/>.
+    /// </para>
+    /// <para>
+    /// The scene is rasterized in software (on the CPU) by a <see cref="SoftwareRenderer"/> and is
+    /// redrawn automatically whenever any object of the scene changes.
+    /// </para>
+    /// </remarks>
+    /// <example>
+    /// <code language="xml">
+    /// &lt;p3d:Viewport3D Background="Black"&gt;
+    ///   &lt;p3d:Viewport3D.Camera&gt;
+    ///     &lt;p3d:PerspectiveCamera Position="0,0,4" LookDirection="0,0,-1" /&gt;
+    ///   &lt;/p3d:Viewport3D.Camera&gt;
+    ///   &lt;p3d:ModelVisual3D&gt;
+    ///     ...
+    ///   &lt;/p3d:ModelVisual3D&gt;
+    /// &lt;/p3d:Viewport3D&gt;
+    /// </code>
+    /// </example>
     public class Viewport3D : Control
     {
+        /// <summary>
+        /// Defines the <see cref="Camera"/> property.
+        /// </summary>
         public static readonly StyledProperty<Camera?> CameraProperty =
             AvaloniaProperty.Register<Viewport3D, Camera?>(nameof(Camera));
 
+        /// <summary>
+        /// Defines the <see cref="Background"/> property.
+        /// </summary>
         public static readonly StyledProperty<IBrush?> BackgroundProperty =
             Avalonia.Controls.Primitives.TemplatedControl.BackgroundProperty.AddOwner<Viewport3D>();
 
+        /// <summary>
+        /// Defines the <see cref="Supersampling"/> property.
+        /// </summary>
         public static readonly StyledProperty<int> SupersamplingProperty =
             AvaloniaProperty.Register<Viewport3D, int>(nameof(Supersampling), 1,
                 coerce: (_, v) => Math.Max(1, Math.Min(4, v)));
 
+        /// <summary>
+        /// Defines the <see cref="EnableParallelRendering"/> property.
+        /// </summary>
         public static readonly StyledProperty<bool> EnableParallelRenderingProperty =
             AvaloniaProperty.Register<Viewport3D, bool>(nameof(EnableParallelRendering), true);
 
+        /// <summary>
+        /// Defines the <see cref="Children"/> property.
+        /// </summary>
         public static readonly DirectProperty<Viewport3D, Media3DCollection<Visual3D>> ChildrenProperty =
             AvaloniaProperty.RegisterDirect<Viewport3D, Media3DCollection<Visual3D>>(
                 nameof(Children), o => o.Children, (o, v) => o.Children = v);
@@ -49,25 +85,45 @@ namespace ProgRender.Avalonia3D.Controls
             ClipToBoundsProperty.OverrideDefaultValue<Viewport3D>(true);
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Viewport3D"/> class.
+        /// </summary>
         public Viewport3D()
         {
             _sceneChanged = (_, _) => InvalidateVisual();
             Children = new Media3DCollection<Visual3D>();
         }
 
-        /// <summary>Камера, через яку відображається сцена. Без камери нічого не відображається.</summary>
+        /// <summary>
+        /// Gets or sets the camera through which the scene is viewed.
+        /// </summary>
+        /// <value>The camera, or <see langword="null"/>; without a camera nothing is rendered.</value>
         public Camera? Camera { get => GetValue(CameraProperty); set => SetValue(CameraProperty, value); }
 
-        /// <summary>Тло області виводу.</summary>
+        /// <summary>
+        /// Gets or sets the brush that fills the background of the control.
+        /// </summary>
         public IBrush? Background { get => GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
 
-        /// <summary>Згладжування суперсемплінгом: 1 (вимкнено) … 4 (16 вибірок на піксель).</summary>
+        /// <summary>
+        /// Gets or sets the supersampling anti-aliasing factor.
+        /// </summary>
+        /// <value>
+        /// A value from 1 (anti-aliasing off) to 4 (16 samples per pixel); other values are clamped.
+        /// The default is 1. Rendering time grows with the square of the factor.
+        /// </value>
         public int Supersampling { get => GetValue(SupersamplingProperty); set => SetValue(SupersamplingProperty, value); }
 
-        /// <summary>Багатопотокова растеризація.</summary>
+        /// <summary>
+        /// Gets or sets a value indicating whether the scene is rasterized on several threads.
+        /// </summary>
+        /// <value><see langword="true"/> to use multithreaded rasterization; otherwise, <see langword="false"/>. The default is <see langword="true"/>.</value>
         public bool EnableParallelRendering { get => GetValue(EnableParallelRenderingProperty); set => SetValue(EnableParallelRenderingProperty, value); }
 
-        /// <summary>Тривимірні об'єкти сцени (ModelVisual3D).</summary>
+        /// <summary>
+        /// Gets or sets the visual objects of the scene.
+        /// </summary>
+        /// <value>The visuals, usually <see cref="ModelVisual3D"/> objects. Setting <see langword="null"/> assigns an empty collection.</value>
         [Content]
         public Media3DCollection<Visual3D> Children
         {
@@ -84,13 +140,29 @@ namespace ProgRender.Avalonia3D.Controls
             }
         }
 
-        /// <summary>Статистика останнього відрендереного кадру.</summary>
+        /// <summary>
+        /// Gets the statistics of the last rendered frame.
+        /// </summary>
         public RenderStatistics LastStatistics => _renderer.LastStatistics;
 
-        /// <summary>Виникає після рендерингу кожного кадру.</summary>
+        /// <summary>
+        /// Occurs after each frame has been rendered.
+        /// </summary>
+        /// <remarks>
+        /// The event is raised asynchronously on the UI thread, after the render pass, so its handlers
+        /// may safely change other controls.
+        /// </remarks>
         public event EventHandler<RenderStatistics>? FrameRendered;
 
-        /// <summary>Повертає модель під точкою (у координатах контрола) або null.</summary>
+        /// <summary>
+        /// Returns the model at the specified point of the control.
+        /// </summary>
+        /// <param name="point">The point, in control coordinates.</param>
+        /// <returns>
+        /// The hit result, or <see langword="null"/> if no model is rendered at <paramref name="point"/>
+        /// or the control has not been rendered yet.
+        /// </returns>
+        /// <remarks>The result reflects the last rendered frame.</remarks>
         public RayHitResult? HitTest(Point point)
         {
             if (!_hasRendered || Bounds.Width <= 0 || Bounds.Height <= 0) return null;
@@ -100,10 +172,19 @@ namespace ProgRender.Avalonia3D.Controls
         }
 
         /// <summary>
-        /// Рендерить сцену у растрове зображення заданого розміру (поза екраном),
-        /// напр. для збереження у файл (<c>bitmap.Save(stream)</c>). Тло <see cref="Background"/>
-        /// враховується, якщо includeBackground = true. Викликати в UI-потоці.
+        /// Renders the scene off-screen into a bitmap of the specified size.
         /// </summary>
+        /// <param name="pixelWidth">The width of the bitmap, in pixels.</param>
+        /// <param name="pixelHeight">The height of the bitmap, in pixels.</param>
+        /// <param name="includeBackground">
+        /// <see langword="true"/> to fill the bitmap with <see cref="Background"/> first;
+        /// <see langword="false"/> to leave the background transparent.
+        /// </param>
+        /// <returns>The rendered bitmap; the caller owns it and should dispose of it.</returns>
+        /// <remarks>
+        /// Use this method, for example, to save the scene to a file with <see cref="Bitmap.Save(System.IO.Stream, int?)"/>.
+        /// Call it on the UI thread.
+        /// </remarks>
         public Bitmap RenderToBitmap(int pixelWidth, int pixelHeight, bool includeBackground = true)
         {
             var renderer = new SoftwareRenderer { Supersampling = Supersampling, EnableParallel = EnableParallelRendering };
@@ -126,6 +207,7 @@ namespace ProgRender.Avalonia3D.Controls
             }
         }
 
+        /// <inheritdoc/>
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
             base.OnPropertyChanged(change);
@@ -136,11 +218,15 @@ namespace ProgRender.Avalonia3D.Controls
             }
         }
 
+        /// <summary>
+        /// Rasterizes the scene at the current size and DPI scaling and draws the result.
+        /// </summary>
+        /// <param name="context">The drawing context.</param>
         public override void Render(DrawingContext context)
         {
             var size = Bounds.Size;
             var rect = new Rect(size);
-            // Прозора заливка робить увесь контрол чутливим до вказівника.
+            // A transparent fill makes the whole control sensitive to the pointer.
             context.FillRectangle(Background ?? Brushes.Transparent, rect);
 
             if (size.Width < 1 || size.Height < 1) return;
@@ -154,7 +240,7 @@ namespace ProgRender.Avalonia3D.Controls
             _renderer.Render(Children, Camera, pw, ph);
             _hasRendered = true;
 
-            // Подвійна буферизація: не змінюємо растр, який ще може використовувати компонувальник.
+            // Double buffering: do not modify a bitmap that the compositor may still be using.
             _currentBitmap ^= 1;
             var bmp = _bitmaps[_currentBitmap];
             if (bmp == null || bmp.PixelSize.Width != pw || bmp.PixelSize.Height != ph)
@@ -165,7 +251,7 @@ namespace ProgRender.Avalonia3D.Controls
             CopyToBitmap(_renderer, bmp);
 
             context.DrawImage(bmp, new Rect(0, 0, pw, ph), rect);
-            // Обробники можуть змінювати інші контроли, а це заборонено під час проходу рендерингу.
+            // Handlers may change other controls, which is not allowed during the render pass.
             if (FrameRendered != null)
             {
                 var stats = _renderer.LastStatistics;
@@ -173,6 +259,7 @@ namespace ProgRender.Avalonia3D.Controls
             }
         }
 
+        /// <inheritdoc/>
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
             base.OnDetachedFromVisualTree(e);

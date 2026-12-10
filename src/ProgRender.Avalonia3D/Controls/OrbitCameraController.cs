@@ -6,13 +6,25 @@ using ProgRender.Avalonia3D.Media3D;
 namespace ProgRender.Avalonia3D.Controls
 {
     /// <summary>
-    /// Керування камерою мишею: ліва кнопка — обертання навколо цілі, права/середня — зсув,
-    /// коліщатко — наближення. Працює з PerspectiveCamera та OrthographicCamera.
-    /// Використання: <c>var orbit = new OrbitCameraController(viewport);</c>
-    /// або у XAML: <c>p3d:OrbitCameraController.IsEnabled="True"</c>.
+    /// Provides mouse control of the camera of a <see cref="Viewport3D"/>.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The left button orbits the camera around <see cref="Target"/>, the right or middle button
+    /// pans, and the mouse wheel zooms. The controller works with <see cref="PerspectiveCamera"/>
+    /// and <see cref="OrthographicCamera"/>; other cameras are ignored.
+    /// </para>
+    /// <para>
+    /// Create the controller in code (<c>var orbit = new OrbitCameraController(viewport);</c>) or
+    /// enable it in XAML with the <see cref="IsEnabledProperty"/> attached property
+    /// (<c>p3d:OrbitCameraController.IsEnabled="True"</c>).
+    /// </para>
+    /// </remarks>
     public sealed class OrbitCameraController : IDisposable
     {
+        /// <summary>
+        /// Defines the IsEnabled attached property, which attaches a controller to a <see cref="Viewport3D"/>.
+        /// </summary>
         public static readonly AttachedProperty<bool> IsEnabledProperty =
             AvaloniaProperty.RegisterAttached<OrbitCameraController, Viewport3D, bool>("IsEnabled");
 
@@ -28,13 +40,29 @@ namespace ProgRender.Avalonia3D.Controls
             });
         }
 
+        /// <summary>
+        /// Gets a value indicating whether mouse camera control is enabled for the specified viewport.
+        /// </summary>
+        /// <param name="element">The viewport.</param>
+        /// <returns><see langword="true"/> if the control is enabled; otherwise, <see langword="false"/>.</returns>
         public static bool GetIsEnabled(Viewport3D element) => element.GetValue(IsEnabledProperty);
+
+        /// <summary>
+        /// Enables or disables mouse camera control for the specified viewport.
+        /// </summary>
+        /// <param name="element">The viewport.</param>
+        /// <param name="value"><see langword="true"/> to enable the control; <see langword="false"/> to disable it.</param>
         public static void SetIsEnabled(Viewport3D element, bool value) => element.SetValue(IsEnabledProperty, value);
 
         private readonly Viewport3D _viewport;
         private Point _last;
         private bool _rotating, _panning;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="OrbitCameraController"/> class and attaches it
+        /// to the specified viewport.
+        /// </summary>
+        /// <param name="viewport">The viewport whose camera is controlled.</param>
         public OrbitCameraController(Viewport3D viewport)
         {
             _viewport = viewport;
@@ -44,13 +72,22 @@ namespace ProgRender.Avalonia3D.Controls
             viewport.PointerWheelChanged += OnWheel;
         }
 
-        /// <summary>Точка, навколо якої обертається камера.</summary>
+        /// <summary>
+        /// Gets or sets the point around which the camera orbits.
+        /// </summary>
+        /// <value>The target point. The default is the origin; panning moves it together with the camera.</value>
         public Point3D Target { get; set; } = new Point3D(0, 0, 0);
 
-        /// <summary>Градусів обертання на піксель руху миші.</summary>
+        /// <summary>
+        /// Gets or sets the rotation speed.
+        /// </summary>
+        /// <value>The rotation, in degrees, per pixel of mouse movement. The default is 0.4.</value>
         public double RotationSensitivity { get; set; } = 0.4;
 
-        /// <summary>Множник наближення на один крок коліщатка.</summary>
+        /// <summary>
+        /// Gets or sets the zoom factor applied per mouse wheel step.
+        /// </summary>
+        /// <value>A value greater than 1. The default is 1.1.</value>
         public double ZoomFactor { get; set; } = 1.1;
 
         private ProjectionCamera? Camera => _viewport.Camera as ProjectionCamera;
@@ -111,7 +148,7 @@ namespace ProgRender.Avalonia3D.Controls
                     Matrix3D.CreateRotation(right, -dy * RotationSensitivity);
             var newOffset = m.Transform(offset);
 
-            // Не допускаємо перевороту через полюс.
+            // Do not let the camera flip over the pole.
             if (Vector3DMath.AngleBetween(newOffset, up) < 2 || Vector3DMath.AngleBetween(newOffset, up) > 178)
                 newOffset = Matrix3D.CreateRotation(up, -dx * RotationSensitivity).Transform(offset);
 
@@ -133,6 +170,9 @@ namespace ProgRender.Avalonia3D.Controls
             cam.Position += move;
         }
 
+        /// <summary>
+        /// Detaches the controller from the viewport by unsubscribing from its pointer events.
+        /// </summary>
         public void Dispose()
         {
             _viewport.PointerPressed -= OnPressed;

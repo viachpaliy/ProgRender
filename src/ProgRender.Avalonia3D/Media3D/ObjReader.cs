@@ -7,17 +7,37 @@ using Avalonia;
 namespace ProgRender.Avalonia3D.Media3D
 {
     /// <summary>
-    /// Мінімальний завантажувач формату Wavefront OBJ: v, vt, vn, f (багатокутники тріангулюються віялом).
-    /// Матеріали (mtl) ігноруються.
+    /// Provides a minimal reader for Wavefront OBJ files.
     /// </summary>
+    /// <remarks>
+    /// The reader supports the <c>v</c>, <c>vt</c>, <c>vn</c> and <c>f</c> statements, including
+    /// negative (relative) indices. Polygons are triangulated as fans. Materials (<c>mtl</c>),
+    /// groups and other statements are ignored.
+    /// </remarks>
     public static class ObjReader
     {
+        /// <summary>
+        /// Loads a mesh from the specified OBJ file.
+        /// </summary>
+        /// <param name="path">The path of the file.</param>
+        /// <returns>The loaded mesh.</returns>
+        /// <exception cref="IOException">The file cannot be opened or read.</exception>
+        /// <exception cref="FormatException">A coordinate in the file is not a valid number.</exception>
         public static MeshGeometry3D Load(string path)
         {
             using var stream = File.OpenRead(path);
             return Load(stream);
         }
 
+        /// <summary>
+        /// Loads a mesh from a stream that contains OBJ data.
+        /// </summary>
+        /// <param name="stream">The stream to read. It is closed when the method returns.</param>
+        /// <returns>
+        /// The loaded mesh. <see cref="MeshGeometry3D.TextureCoordinates"/> and
+        /// <see cref="MeshGeometry3D.Normals"/> are set only if the file defines them.
+        /// </returns>
+        /// <exception cref="FormatException">A coordinate in the data is not a valid number.</exception>
         public static MeshGeometry3D Load(Stream stream)
         {
             var v = new List<Point3D>();
@@ -45,7 +65,7 @@ namespace ProgRender.Avalonia3D.Media3D
                         v.Add(new Point3D(D(parts, 1), D(parts, 2), D(parts, 3)));
                         break;
                     case "vt":
-                        vt.Add(new Point(D(parts, 1), 1 - D(parts, 2)));   // OBJ: v вгору; текстури: v вниз
+                        vt.Add(new Point(D(parts, 1), 1 - D(parts, 2)));   // OBJ: v points up; textures: v points down
                         break;
                     case "vn":
                         vn.Add(new Vector3D(D(parts, 1), D(parts, 2), D(parts, 3)));

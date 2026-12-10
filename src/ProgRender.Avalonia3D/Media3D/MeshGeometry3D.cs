@@ -3,32 +3,60 @@ using Avalonia;
 
 namespace ProgRender.Avalonia3D.Media3D
 {
-    /// <summary>Базовий клас тривимірної геометрії.</summary>
+    /// <summary>
+    /// Serves as the base class for 3D geometries.
+    /// </summary>
     public abstract class Geometry3D : Media3DObject
     {
-        /// <summary>Обмежувальний паралелепіпед геометрії: (Min, Max).</summary>
+        /// <summary>
+        /// Gets the axis-aligned bounding box of the geometry.
+        /// </summary>
+        /// <value>
+        /// The minimum and maximum corners of the box, or <see langword="null"/> if the geometry is empty.
+        /// </value>
         public abstract (Point3D Min, Point3D Max)? Bounds { get; }
     }
 
     /// <summary>
-    /// Меш: набір трикутників, заданих вершинами (<see cref="Positions"/>) та
-    /// індексами (<see cref="TriangleIndices"/>). Лицьовою вважається сторона,
-    /// вершини якої обходяться проти годинникової стрілки.
+    /// Represents a triangle mesh defined by vertex positions (<see cref="Positions"/>) and
+    /// triangle indices (<see cref="TriangleIndices"/>).
     /// </summary>
+    /// <remarks>
+    /// The front face of a triangle is the side from which its vertices appear in
+    /// counter-clockwise order.
+    /// </remarks>
+    /// <example>
+    /// The following XAML defines a single triangle:
+    /// <code language="xml">
+    /// &lt;p3d:MeshGeometry3D Positions="0,0,0 1,0,0 0,1,0" TriangleIndices="0,1,2" /&gt;
+    /// </code>
+    /// </example>
     public sealed class MeshGeometry3D : Geometry3D
     {
+        /// <summary>
+        /// Defines the <see cref="Positions"/> property.
+        /// </summary>
         public static readonly DirectProperty<MeshGeometry3D, Point3DCollection> PositionsProperty =
             AvaloniaProperty.RegisterDirect<MeshGeometry3D, Point3DCollection>(
                 nameof(Positions), o => o.Positions, (o, v) => o.Positions = v);
 
+        /// <summary>
+        /// Defines the <see cref="TriangleIndices"/> property.
+        /// </summary>
         public static readonly DirectProperty<MeshGeometry3D, Int32Collection> TriangleIndicesProperty =
             AvaloniaProperty.RegisterDirect<MeshGeometry3D, Int32Collection>(
                 nameof(TriangleIndices), o => o.TriangleIndices, (o, v) => o.TriangleIndices = v);
 
+        /// <summary>
+        /// Defines the <see cref="Normals"/> property.
+        /// </summary>
         public static readonly DirectProperty<MeshGeometry3D, Vector3DCollection> NormalsProperty =
             AvaloniaProperty.RegisterDirect<MeshGeometry3D, Vector3DCollection>(
                 nameof(Normals), o => o.Normals, (o, v) => o.Normals = v);
 
+        /// <summary>
+        /// Defines the <see cref="TextureCoordinates"/> property.
+        /// </summary>
         public static readonly DirectProperty<MeshGeometry3D, TextureCoordinateCollection> TextureCoordinatesProperty =
             AvaloniaProperty.RegisterDirect<MeshGeometry3D, TextureCoordinateCollection>(
                 nameof(TextureCoordinates), o => o.TextureCoordinates, (o, v) => o.TextureCoordinates = v);
@@ -38,6 +66,9 @@ namespace ProgRender.Avalonia3D.Media3D
         private Vector3DCollection _normals = null!;
         private TextureCoordinateCollection _textureCoordinates = null!;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="MeshGeometry3D"/> class with empty collections.
+        /// </summary>
         public MeshGeometry3D()
         {
             Positions = new Point3DCollection();
@@ -46,7 +77,10 @@ namespace ProgRender.Avalonia3D.Media3D
             TextureCoordinates = new TextureCoordinateCollection();
         }
 
-        /// <summary>Координати вершин.</summary>
+        /// <summary>
+        /// Gets or sets the vertex positions.
+        /// </summary>
+        /// <value>The vertex positions. Setting <see langword="null"/> assigns an empty collection.</value>
         public Point3DCollection Positions
         {
             get => _positions;
@@ -54,9 +88,13 @@ namespace ProgRender.Avalonia3D.Media3D
         }
 
         /// <summary>
-        /// Індекси вершин трикутників (по три на трикутник). Якщо колекція порожня,
-        /// трикутниками вважаються послідовні трійки вершин з Positions.
+        /// Gets or sets the vertex indices of the triangles, three per triangle.
         /// </summary>
+        /// <value>
+        /// The triangle indices. If the collection is empty, consecutive triples of
+        /// <see cref="Positions"/> form the triangles. Triangles that reference a missing vertex
+        /// are ignored.
+        /// </value>
         public Int32Collection TriangleIndices
         {
             get => _triangleIndices;
@@ -64,22 +102,33 @@ namespace ProgRender.Avalonia3D.Media3D
         }
 
         /// <summary>
-        /// Нормалі вершин (для освітлення). Якщо не задані, обчислюються автоматично
-        /// усередненням нормалей суміжних трикутників.
+        /// Gets or sets the vertex normals used for lighting.
         /// </summary>
+        /// <value>
+        /// The normals, one per vertex. If the count does not match <see cref="Positions"/>, the
+        /// normals are calculated automatically by <see cref="ComputeNormals"/>.
+        /// </value>
         public Vector3DCollection Normals
         {
             get => _normals;
             set => SetAndRaise(NormalsProperty, ref _normals, value ?? new Vector3DCollection());
         }
 
-        /// <summary>Текстурні координати вершин (u, v) для накладання 2D-пензля.</summary>
+        /// <summary>
+        /// Gets or sets the texture coordinates (u, v) used to map a 2D brush onto the mesh.
+        /// </summary>
+        /// <value>
+        /// The texture coordinates, one per vertex: (0,0) is the top-left corner of the brush and
+        /// (1,1) the bottom-right corner; outside that range the texture repeats. Ignored if the
+        /// count does not match <see cref="Positions"/>.
+        /// </value>
         public TextureCoordinateCollection TextureCoordinates
         {
             get => _textureCoordinates;
             set => SetAndRaise(TextureCoordinatesProperty, ref _textureCoordinates, value ?? new TextureCoordinateCollection());
         }
 
+        /// <inheritdoc/>
         public override (Point3D Min, Point3D Max)? Bounds
         {
             get
@@ -96,7 +145,7 @@ namespace ProgRender.Avalonia3D.Media3D
             }
         }
 
-        // ---- Кеш даних для рендерера ----
+        // ---- Data cache for the renderer ----
 
         private int _cacheVersion = -1;
         private Point3D[] _cachedPositions = Array.Empty<Point3D>();
@@ -104,6 +153,15 @@ namespace ProgRender.Avalonia3D.Media3D
         private Vector3D[] _cachedNormals = Array.Empty<Vector3D>();
         private Point[]? _cachedTexCoords;
 
+        /// <summary>
+        /// Returns validated arrays of the mesh data, rebuilding them only after a change.
+        /// </summary>
+        /// <param name="positions">When this method returns, contains the vertex positions.</param>
+        /// <param name="indices">When this method returns, contains the valid triangle indices.</param>
+        /// <param name="normals">When this method returns, contains the normalized vertex normals.</param>
+        /// <param name="texCoords">
+        /// When this method returns, contains the texture coordinates, or <see langword="null"/> if not set.
+        /// </param>
         internal void GetRenderData(out Point3D[] positions, out int[] indices, out Vector3D[] normals, out Point[]? texCoords)
         {
             if (_cacheVersion != Version)
@@ -166,7 +224,12 @@ namespace ProgRender.Avalonia3D.Media3D
             _cacheVersion = Version;
         }
 
-        /// <summary>Обчислює нормалі вершин усередненням (з вагою площі) нормалей трикутників.</summary>
+        /// <summary>
+        /// Calculates smooth vertex normals by averaging the area-weighted normals of adjacent triangles.
+        /// </summary>
+        /// <param name="positions">The vertex positions.</param>
+        /// <param name="indices">The triangle indices, three per triangle.</param>
+        /// <returns>The normalized vertex normals, one per element of <paramref name="positions"/>.</returns>
         public static Vector3D[] ComputeNormals(Point3D[] positions, int[] indices)
         {
             var normals = new Vector3D[positions.Length];

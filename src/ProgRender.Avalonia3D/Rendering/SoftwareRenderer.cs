@@ -9,9 +9,19 @@ using ProgRender.Avalonia3D.Media3D;
 
 namespace ProgRender.Avalonia3D.Rendering
 {
-    /// <summary>Статистика останнього кадру.</summary>
+    /// <summary>
+    /// Represents the statistics of a rendered frame.
+    /// </summary>
     public readonly struct RenderStatistics
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="RenderStatistics"/> structure.
+        /// </summary>
+        /// <param name="models">The number of geometry models in the scene.</param>
+        /// <param name="trianglesSubmitted">The number of triangles in the scene.</param>
+        /// <param name="trianglesRasterized">The number of triangles that passed culling and clipping.</param>
+        /// <param name="lights">The number of lights in the scene.</param>
+        /// <param name="frameTime">The time spent rendering the frame.</param>
         public RenderStatistics(int models, int trianglesSubmitted, int trianglesRasterized, int lights, TimeSpan frameTime)
         {
             Models = models;
@@ -21,17 +31,33 @@ namespace ProgRender.Avalonia3D.Rendering
             FrameTime = frameTime;
         }
 
+        /// <summary>Gets the number of geometry models in the scene.</summary>
         public int Models { get; }
+
+        /// <summary>Gets the number of triangles in the scene.</summary>
         public int TrianglesSubmitted { get; }
+
+        /// <summary>
+        /// Gets the number of triangles that were rasterized after back-face culling, frustum
+        /// rejection and clipping.
+        /// </summary>
         public int TrianglesRasterized { get; }
+
+        /// <summary>Gets the number of lights in the scene.</summary>
         public int Lights { get; }
+
+        /// <summary>Gets the time spent rendering the frame.</summary>
         public TimeSpan FrameTime { get; }
 
+        /// <summary>Returns a short human-readable summary of the statistics.</summary>
+        /// <returns>A string such as "12.3 ms, models: 8, triangles: 2795/5439, lights: 4".</returns>
         public override string ToString() =>
             $"{FrameTime.TotalMilliseconds:F1} ms, models: {Models}, triangles: {TrianglesRasterized}/{TrianglesSubmitted}, lights: {Lights}";
     }
 
-    /// <summary>Результат перевірки влучання у Viewport3D.</summary>
+    /// <summary>
+    /// Represents the result of a hit test in a <see cref="Controls.Viewport3D"/>.
+    /// </summary>
     public sealed class RayHitResult
     {
         internal RayHitResult(Visual3D visual, GeometryModel3D model, double depth)
@@ -41,53 +67,69 @@ namespace ProgRender.Avalonia3D.Rendering
             Depth = depth;
         }
 
-        /// <summary>Візуальний об'єкт верхнього рівня, якому належить модель.</summary>
+        /// <summary>Gets the top-level visual that contains the hit model.</summary>
         public Visual3D VisualHit { get; }
 
-        /// <summary>Модель, у яку влучила точка.</summary>
+        /// <summary>Gets the model that was hit.</summary>
         public GeometryModel3D ModelHit { get; }
 
-        /// <summary>Нормалізована глибина (z/w) у точці влучання.</summary>
+        /// <summary>Gets the normalized depth (z/w) at the hit point.</summary>
+        /// <value>A value from 0 (near plane) to 1 (far plane).</value>
         public double Depth { get; }
     }
 
     /// <summary>
-    /// Програмний (CPU) растеризатор 3D-сцени: z-буфер, відсікання по передній площині,
-    /// перспективно-коректна інтерполяція, попіксельне освітлення (Ambient/Directional/Point/Spot),
-    /// матеріали Diffuse/Specular/Emissive, текстури, прозорість та згладжування (суперсемплінг).
-    /// Результат — буфер пікселів BGRA з перемноженою альфою.
-    /// Збір сцени виконується в UI-потоці, растеризація — паралельно смугами рядків.
+    /// Provides a software (CPU) rasterizer for 3D scenes.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The renderer implements a z-buffer, near-plane clipping, perspective-correct interpolation,
+    /// per-pixel lighting (ambient, directional, point and spot lights), diffuse, specular and
+    /// emissive materials, textures, transparency and supersampling anti-aliasing. The result is a
+    /// buffer of BGRA pixels with premultiplied alpha.
+    /// </para>
+    /// <para>
+    /// The scene is collected on the calling (UI) thread; rasterization runs in parallel by bands of
+    /// rows. The renderer can be used without <see cref="Controls.Viewport3D"/>, for example, to
+    /// render into a custom buffer.
+    /// </para>
+    /// </remarks>
     public sealed class SoftwareRenderer
     {
-        // ------------------------------------------------------------ Публічний стан
+        // ------------------------------------------------------------ Public state
 
-        /// <summary>Ширина результату в пікселях.</summary>
+        /// <summary>Gets the width of the result, in pixels.</summary>
         public int Width { get; private set; }
 
-        /// <summary>Висота результату в пікселях.</summary>
+        /// <summary>Gets the height of the result, in pixels.</summary>
         public int Height { get; private set; }
 
-        /// <summary>Пікселі результату: 0xAARRGGBB (BGRA у пам'яті), альфа перемножена.</summary>
+        /// <summary>Gets the pixels of the result.</summary>
+        /// <value>
+        /// <see cref="Width"/> × <see cref="Height"/> pixels, row by row, as 0xAARRGGBB values
+        /// (BGRA byte order in memory) with premultiplied alpha.
+        /// </value>
         public int[] Pixels { get; private set; } = Array.Empty<int>();
 
-        /// <summary>Чи використовувати кілька потоків для растеризації.</summary>
+        /// <summary>Gets or sets a value indicating whether rasterization uses several threads.</summary>
+        /// <value><see langword="true"/> to rasterize in parallel; otherwise, <see langword="false"/>. The default is <see langword="true"/>.</value>
         public bool EnableParallel { get; set; } = true;
 
-        /// <summary>Коефіцієнт суперсемплінгу (1 — без згладжування, 2..4 — згладжування).</summary>
+        /// <summary>Gets or sets the supersampling anti-aliasing factor.</summary>
+        /// <value>A value from 1 (no anti-aliasing) to 4; other values are clamped. The default is 1.</value>
         public int Supersampling { get; set; } = 1;
 
-        /// <summary>Статистика останнього кадру.</summary>
+        /// <summary>Gets the statistics of the last rendered frame.</summary>
         public RenderStatistics LastStatistics { get; private set; }
 
-        // ------------------------------------------------------------ Внутрішні типи
+        // ------------------------------------------------------------ Internal types
 
         private enum LayerKind { Diffuse, Specular, Emissive }
 
         private sealed class ShadeLayer
         {
             public LayerKind Kind;
-            public double R, G, B, A;          // колір-множник (Color * колір суцільного пензля * Opacity)
+            public double R, G, B, A;          // color multiplier (Color * solid brush color * Opacity)
             public double AmbR, AmbG, AmbB;    // AmbientColor (Diffuse)
             public double Power;               // SpecularPower
             public Texture? Texture;
@@ -123,18 +165,18 @@ namespace ProgRender.Avalonia3D.Rendering
 
         private struct ClipVertex
         {
-            public double X, Y, Z, W;     // координати відсікання
-            public double Px, Py, Pz;     // позиція у світі
-            public double Nx, Ny, Nz;     // нормаль у світі
-            public double U, V;           // текстурні координати
+            public double X, Y, Z, W;     // clip coordinates
+            public double Px, Py, Pz;     // world position
+            public double Nx, Ny, Nz;     // world normal
+            public double U, V;           // texture coordinates
         }
 
         private sealed class Tri
         {
-            public double X0, Y0, X1, Y1, X2, Y2;          // екранні координати
+            public double X0, Y0, X1, Y1, X2, Y2;          // screen coordinates
             public double Z0, Z1, Z2;                      // z/w
             public double Iw0, Iw1, Iw2;                   // 1/w
-            // атрибути, помножені на 1/w
+            // attributes multiplied by 1/w
             public double Px0, Py0, Pz0, Px1, Py1, Pz1, Px2, Py2, Pz2;
             public double Nx0, Ny0, Nz0, Nx1, Ny1, Nz1, Nx2, Ny2, Nz2;
             public double U0, V0, U1, V1, U2, V2;
@@ -142,16 +184,16 @@ namespace ProgRender.Avalonia3D.Rendering
             public int MinX, MaxX, MinY, MaxY;
             public bool Back;
             public int Id;
-            public double SortKey;                         // середня глибина z/w
+            public double SortKey;                         // average depth z/w
             public ShadeMaterial Material = null!;
         }
 
         private static readonly Comparison<Tri> FrontToBack = (a, b) => a.SortKey.CompareTo(b.SortKey);
         private static readonly Comparison<Tri> BackToFront = (a, b) => b.SortKey.CompareTo(a.SortKey);
 
-        // ------------------------------------------------------------ Буфери
+        // ------------------------------------------------------------ Buffers
 
-        private int _rw, _rh;                 // внутрішній розмір (із суперсемплінгом)
+        private int _rw, _rh;                 // internal size (including supersampling)
         private int[] _color = Array.Empty<int>();
         private float[] _depth = Array.Empty<float>();
         private int[] _ids = Array.Empty<int>();
@@ -165,14 +207,25 @@ namespace ProgRender.Avalonia3D.Rendering
         private readonly Dictionary<Material, ShadeMaterial> _materials = new Dictionary<Material, ShadeMaterial>();
         private readonly List<(Visual3D Visual, GeometryModel3D Model)> _idMap = new List<(Visual3D, GeometryModel3D)>();
 
-        // Параметри камери для освітлення
+        // Camera parameters for lighting
         private bool _orthographic;
-        private double _eyeX, _eyeY, _eyeZ;   // позиція камери у світі (перспектива)
-        private double _vdX, _vdY, _vdZ;      // напрямок до камери (ортографічна)
+        private double _eyeX, _eyeY, _eyeZ;   // camera position in world space (perspective)
+        private double _vdX, _vdY, _vdZ;      // direction to the camera (orthographic)
 
-        // ------------------------------------------------------------ Рендеринг
+        // ------------------------------------------------------------ Rendering
 
-        /// <summary>Рендерить сцену у буфер <see cref="Pixels"/> розміром width x height.</summary>
+        /// <summary>
+        /// Renders the scene into <see cref="Pixels"/>.
+        /// </summary>
+        /// <param name="visuals">The visuals of the scene.</param>
+        /// <param name="camera">The camera; if <see langword="null"/>, the result is fully transparent.</param>
+        /// <param name="width">The width of the result, in pixels; values below 1 are treated as 1.</param>
+        /// <param name="height">The height of the result, in pixels; values below 1 are treated as 1.</param>
+        /// <remarks>
+        /// Call this method on the UI thread, because it reads the properties of the scene objects.
+        /// After it returns, <see cref="Width"/>, <see cref="Height"/>, <see cref="Pixels"/> and
+        /// <see cref="LastStatistics"/> describe the new frame.
+        /// </remarks>
         public void Render(IEnumerable<Visual3D> visuals, Camera? camera, int width, int height)
         {
             var sw = Stopwatch.StartNew();
@@ -207,7 +260,14 @@ namespace ProgRender.Avalonia3D.Rendering
             LastStatistics = new RenderStatistics(_items.Count, submitted, _opaque.Count + _transparent.Count, _lights.Length, sw.Elapsed);
         }
 
-        /// <summary>Повертає модель у пікселі (x, y) результату або null.</summary>
+        /// <summary>
+        /// Returns the model rendered at the specified pixel of the last frame.
+        /// </summary>
+        /// <param name="x">The x-coordinate of the pixel.</param>
+        /// <param name="y">The y-coordinate of the pixel.</param>
+        /// <returns>
+        /// The hit result, or <see langword="null"/> if the pixel is outside the result or shows no model.
+        /// </returns>
         public RayHitResult? HitTest(int x, int y)
         {
             if (x < 0 || y < 0 || x >= Width || y >= Height || _ids.Length == 0) return null;
@@ -237,7 +297,7 @@ namespace ProgRender.Avalonia3D.Rendering
             else if (Pixels.Length != width * height || ReferenceEquals(Pixels, _color)) Pixels = new int[width * height];
         }
 
-        // ------------------------------------------------------------ Обхід сцени
+        // ------------------------------------------------------------ Scene traversal
 
         private static Matrix3D Combine(Transform3D? local, Matrix3D parent)
         {
@@ -320,7 +380,7 @@ namespace ProgRender.Avalonia3D.Rendering
             _lightList.Add(ld);
         }
 
-        // ------------------------------------------------------------ Матеріали
+        // ------------------------------------------------------------ Materials
 
         private ShadeMaterial? GetMaterial(Material? material)
         {
@@ -393,14 +453,14 @@ namespace ProgRender.Avalonia3D.Rendering
             layers.Add(layer);
         }
 
-        // ------------------------------------------------------------ Геометрія
+        // ------------------------------------------------------------ Geometry
 
         private int BuildTriangles(Camera camera)
         {
             var view = camera.GetViewMatrix();
             if (!view.TryInvert(out var invView)) return 0;
 
-            // Обчислюємо видові координати та глибину сцени.
+            // Compute view-space coordinates and the scene depth.
             var viewPositions = new Point3D[_items.Count][];
             double sceneDepth = 0;
             for (int i = 0; i < _items.Count; i++)
@@ -449,7 +509,7 @@ namespace ProgRender.Avalonia3D.Rendering
                 var normalMatrix = world.TryInvert(out var invWorld) ? invWorld.Transpose() : world;
                 var vp = viewPositions[i];
 
-                // Вершини у світі та координатах відсікання
+                // Vertices in world space and clip space
                 int n = pos.Length;
                 var verts = new ClipVertex[n];
                 for (int k = 0; k < n; k++)
@@ -473,7 +533,7 @@ namespace ProgRender.Avalonia3D.Rendering
                     ref var b = ref verts[indices[t + 1]];
                     ref var c = ref verts[indices[t + 2]];
 
-                    // Тривіальне відкидання
+                    // Trivial rejection
                     if ((a.X > a.W && b.X > b.W && c.X > c.W) || (a.X < -a.W && b.X < -b.W && c.X < -c.W) ||
                         (a.Y > a.W && b.Y > b.W && c.Y > c.W) || (a.Y < -a.W && b.Y < -b.W && c.Y < -c.W) ||
                         (a.Z > a.W && b.Z > b.W && c.Z > c.W))
@@ -499,7 +559,7 @@ namespace ProgRender.Avalonia3D.Rendering
             return submitted;
         }
 
-        /// <summary>Відсікання багатокутника площинами z ≥ 0 та w ≥ ε (Сазерленд–Ходжмен).</summary>
+        /// <summary>Clips a polygon against the planes z ≥ 0 and w ≥ ε (Sutherland–Hodgman).</summary>
         private static int ClipPolygon(ClipVertex[] input, int count, ClipVertex[] tmp, ClipVertex[] output)
         {
             count = ClipAgainst(input, count, tmp, 0);
@@ -546,7 +606,7 @@ namespace ProgRender.Avalonia3D.Rendering
             double area = (xb - xa) * (yc - ya) - (xc - xa) * (yb - ya);
             if (Math.Abs(area) < 1e-12 || double.IsNaN(area)) return;
 
-            // Проти годинникової стрілки у y-вгору (лицьова сторона) => area < 0 в екранних координатах (y-вниз).
+            // Counter-clockwise with y up (front face) => area < 0 in screen coordinates (y down).
             bool isBack = area > 0;
             var mat = isBack ? back : front;
             if (mat == null) return;
@@ -561,7 +621,7 @@ namespace ProgRender.Avalonia3D.Rendering
             tri.MinY = Math.Max(0, (int)Math.Floor(minY));
             tri.MaxY = Math.Min(_rh - 1, (int)Math.Ceiling(maxY));
 
-            // Впорядковуємо вершини так, щоб площа була додатною.
+            // Order the vertices so that the area is positive.
             if (area < 0)
             {
                 SetVertex(tri, 0, ref a, xa, ya, iwa);
@@ -607,7 +667,7 @@ namespace ProgRender.Avalonia3D.Rendering
             }
         }
 
-        // ------------------------------------------------------------ Растеризація
+        // ------------------------------------------------------------ Rasterization
 
         private sealed class ShadeContext
         {
@@ -626,8 +686,8 @@ namespace ProgRender.Avalonia3D.Rendering
         {
             if (_opaque.Count == 0 && _transparent.Count == 0) return;
 
-            // Непрозорі — спереду назад (z-тест відкидає приховані пікселі до затінення),
-            // прозорі — ззаду наперед (коректне змішування).
+            // Opaque triangles front to back (the z-test rejects hidden pixels before shading),
+            // transparent triangles back to front (correct blending).
             _opaque.Sort(FrontToBack);
             _transparent.Sort(BackToFront);
 
@@ -656,7 +716,7 @@ namespace ProgRender.Avalonia3D.Rendering
             int minY = Math.Max(t.MinY, bandY0), maxY = Math.Min(t.MaxY, bandY1);
             int minX = t.MinX, maxX = t.MaxX;
 
-            // Функції ребер: E12 -> вага v0, E20 -> вага v1, E01 -> вага v2
+            // Edge functions: E12 -> weight of v0, E20 -> weight of v1, E01 -> weight of v2
             double a12 = t.Y1 - t.Y2, b12 = t.X2 - t.X1;
             double a20 = t.Y2 - t.Y0, b20 = t.X0 - t.X2;
             double a01 = t.Y0 - t.Y1, b01 = t.X1 - t.X0;
@@ -670,7 +730,7 @@ namespace ProgRender.Avalonia3D.Rendering
                 double e01 = (px - t.X0) * a01 + (py - t.Y0) * b01;
                 int row = y * _rw;
 
-                // При додатній площі всі функції ребер невід'ємні всередині трикутника.
+                // With a positive area all edge functions are non-negative inside the triangle.
                 for (int x = minX; x <= maxX; x++, e12 += a12, e20 += a20, e01 += a01)
                 {
                     if (e12 < 0 || e20 < 0 || e01 < 0) continue;
@@ -715,7 +775,7 @@ namespace ProgRender.Avalonia3D.Rendering
             return (int)((uint)(a * 255 + 0.5) << 24 | (uint)(r * 255 + 0.5) << 16 | (uint)(g * 255 + 0.5) << 8 | (uint)(b * 255 + 0.5));
         }
 
-        /// <summary>Обчислює колір пікселя (перемножена альфа).</summary>
+        /// <summary>Calculates the color of a pixel (premultiplied alpha).</summary>
         private void Shade(Tri t, double w0, double w1, double w2, ShadeContext ctx,
             out double outR, out double outG, out double outB, out double outA)
         {
@@ -734,7 +794,7 @@ namespace ProgRender.Avalonia3D.Rendering
             if (nl > 1e-12) { nx /= nl; ny /= nl; nz /= nl; }
             if (t.Back) { nx = -nx; ny = -ny; nz = -nz; }
 
-            // Освітлення
+            // Lighting
             double ar = 0, ag = 0, ab = 0, dr = 0, dg = 0, db = 0;
             var lights = _lights;
             for (int i = 0; i < lights.Length; i++)
@@ -776,7 +836,7 @@ namespace ProgRender.Avalonia3D.Rendering
                 dr += L.R * f; dg += L.G * f; db += L.B * f;
             }
 
-            // Напрямок до спостерігача (для відблисків)
+            // Direction to the viewer (for highlights)
             double vx = 0, vy = 0, vz = 0;
             if (t.Material.HasSpecular)
             {
@@ -841,7 +901,7 @@ namespace ProgRender.Avalonia3D.Rendering
             outR = r; outG = g; outB = b; outA = alpha;
         }
 
-        // ------------------------------------------------------------ Згладжування
+        // ------------------------------------------------------------ Anti-aliasing
 
         private void Resolve()
         {
